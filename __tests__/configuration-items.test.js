@@ -9,6 +9,8 @@ vi.mock("@/lib/prisma", () => ({
             create: vi.fn(),
             findUnique: vi.fn(),
         },
+        itemType: { findMany: vi.fn() },
+        customField: { findMany: vi.fn() },
         apiToken: {
             findUnique: vi.fn(),
         },
@@ -41,6 +43,9 @@ describe("Configuration Items API", () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
+        // No completeness rules unless a test sets some
+        prisma.itemType.findMany.mockResolvedValue([]);
+        prisma.customField.findMany.mockResolvedValue([]);
     });
 
     afterEach(() => {
@@ -469,6 +474,80 @@ describe("Configuration Items API", () => {
                     where: args.where,
                 });
             });
+        });
+    });
+
+    describe("GET /api/configuration-items completeness", () => {
+        const session = () =>
+            getServerSession.mockResolvedValue({ user: { id: "user-1", role: "USER" } });
+        const serverNeedsIp = () =>
+            prisma.itemType.findMany.mockResolvedValue([
+                { id: "t1", requireIp: true, requireMac: false, requireDescription: false, requireTag: false },
+            ]);
+        const incompleteClause = {
+            OR: [{ itemTypeId: "t1", OR: [{ OR: [{ ip: null }, { ip: "" }] }] }],
+        };
+        const where = () => prisma.configurationItem.findMany.mock.calls[0][0].where;
+
+        it.each(["true", "1"])("ANDs the incomplete clause into where for incomplete=%s", async (v) => {
+            session();
+            serverNeedsIp();
+            prisma.configurationItem.count.mockResolvedValue(0);
+            prisma.configurationItem.findMany.mockResolvedValue([]);
+
+            await GET(createMockRequest(`http://localhost:3000/api/configuration-items?incomplete=${v}`));
+
+            expect(where()).toEqual({ AND: [incompleteClause] });
+            expect(prisma.configurationItem.count).toHaveBeenCalledWith({ where: { AND: [incompleteClause] } });
+        });
+
+        it("keeps search and other filters alongside the incomplete clause", async () => {
+            session();
+            serverNeedsIp();
+            prisma.configurationItem.count.mockResolvedValue(0);
+            prisma.configurationItem.findMany.mockResolvedValue([]);
+
+            await GET(createMockRequest("http://localhost:3000/api/configuration-items?search=web&status=ACTIVE&incomplete=true"));
+
+            expect(where().OR).toHaveLength(4);
+            expect(where().status).toBe("ACTIVE");
+            expect(where().AND).toEqual([incompleteClause]);
+        });
+
+        it.each(["", "?incomplete=false", "?incomplete=yes"])("adds no clause for %j", async (qs) => {
+            session();
+            serverNeedsIp();
+            prisma.configurationItem.count.mockResolvedValue(0);
+            prisma.configurationItem.findMany.mockResolvedValue([]);
+
+            await GET(createMockRequest(`http://localhost:3000/api/configuration-items${qs}`));
+
+            expect(where()).toEqual({});
+        });
+
+        it("adds missing to every item, loading the rules once", async () => {
+            session();
+            serverNeedsIp();
+            prisma.customField.findMany.mockResolvedValue([{ id: "cf-os", label: "OS", itemTypeId: null }]);
+            const item = (id, ip, os) => ({
+                id, name: id, description: null, ip, mac: null, itemTypeId: "t1",
+                itemType: { id: "t1", name: "Server" }, tags: [],
+                customFieldValues: os
+                    ? [{ customFieldId: "cf-os", value: os, customField: { id: "cf-os", name: "os", label: "OS", type: "TEXT" } }]
+                    : [],
+            });
+            prisma.configurationItem.count.mockResolvedValue(3);
+            prisma.configurationItem.findMany.mockResolvedValue([
+                item("a", null, null),
+                item("b", "10.0.0.1", "Debian"),
+                item("c", "", "Debian"),
+            ]);
+
+            const data = await (await GET(createMockRequest("http://localhost:3000/api/configuration-items"))).json();
+
+            expect(data.items.map((i) => i.missing)).toEqual([["IP", "OS"], [], ["IP"]]);
+            expect(prisma.itemType.findMany).toHaveBeenCalledTimes(1);
+            expect(prisma.customField.findMany).toHaveBeenCalledTimes(1);
         });
     });
 

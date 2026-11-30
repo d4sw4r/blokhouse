@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
+import { loadCompletenessRules, incompleteWhere } from "@/lib/completeness";
 
 export async function GET(request: NextRequest) {
     const { auth, response } = await requireAuth(request, "read");
@@ -13,6 +14,11 @@ export async function GET(request: NextRequest) {
             prisma.itemType.count(),
             prisma.configurationItem.count({ where: { itemTypeId: null } }),
         ]);
+
+        // Items lacking a field their type or a global required custom field asks for
+        const incompleteCount = await prisma.configurationItem.count({
+            where: incompleteWhere(await loadCompletenessRules(prisma)),
+        });
 
         // Items per status
         const itemsPerStatus = await prisma.configurationItem.groupBy({
@@ -71,6 +77,7 @@ export async function GET(request: NextRequest) {
                 totalRelations,
                 upcomingMaintenance,
                 unreadNotifications,
+                incompleteCount,
                 itemsPerStatus: itemsPerStatus.map((s: { status: string; _count: { id: number } }) => ({
                     status: s.status,
                     count: s._count.id,

@@ -4,6 +4,7 @@ import { Search, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
+import { Switch } from "@/components/ui/Switch";
 import { Toolbar } from "@/components/ui/Toolbar";
 import { statusOptions, type AssetStatus, type Tag, type Type } from "./types";
 
@@ -16,6 +17,8 @@ interface ItemFiltersProps {
     onStatusChange: (value: AssetStatus | "ALL") => void;
     selectedTagId: string;
     onTagChange: (value: string) => void;
+    incompleteOnly: boolean;
+    onIncompleteChange: (value: boolean) => void;
     availableTypes: Type[];
     availableTags: Tag[];
     onClear: () => void;
@@ -30,6 +33,8 @@ export function ItemFilters({
     onStatusChange,
     selectedTagId,
     onTagChange,
+    incompleteOnly,
+    onIncompleteChange,
     availableTypes,
     availableTags,
     onClear,
@@ -77,6 +82,10 @@ export function ItemFilters({
                     ...availableTags.map((tag) => ({ value: tag.id, label: tag.name })),
                 ]}
             />
+            <label className="flex min-h-9 items-center gap-2 text-sm whitespace-nowrap text-text max-sm:min-h-11">
+                <Switch checked={incompleteOnly} onCheckedChange={onIncompleteChange} />
+                Incomplete only
+            </label>
             <Button variant="ghost" onClick={onClear} className="max-sm:w-full">
                 <X className="size-4" aria-hidden="true" />
                 Clear filters

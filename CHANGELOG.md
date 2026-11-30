@@ -16,6 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `GET /api/configuration-items/export` accepts `search` and `tagId`, and Export on the items page applies the current search and tag filter as well as type and status.
 - "Impact if this fails" on the item page: the items that depend on, run on or are contained in this item, directly or through other items, with the path to each.
 - `GET /api/configuration-items/{id}/impact` returns the items affected if an item fails (read scope; follows depends on, runs on and contains relations up to 10 levels, at most 500 items).
+- Incomplete items: each type can require an IP, a MAC, a description or at least one tag ("Require IP", "Require MAC", "Require description", "Require at least one tag" on the types page). Together with custom fields marked required, these rules mark items that lack something as incomplete. Saving is never blocked.
+- The items list shows a warning badge "Incomplete" next to the name (hover for what is missing) and has an "Incomplete only" filter (`incomplete=1` in the URL, applied to export too).
+- The item page shows "This item is incomplete" with the missing fields, and marks them in the details, tags and custom fields.
+- Dashboard tile "Incomplete" with the number of incomplete items, linking to the filtered items list.
+- `GET /api/configuration-items` and `GET /api/v1/configuration-items` accept `incomplete=true` (or `1`); the export accepts it as well and adds a `missing` column. Item responses (legacy list and detail, all v1 item responses) include `missing`, the labels of what is missing ("IP", "MAC", "Description", "Tag", then required custom fields by label).
+- `GET /api/dashboard` returns `incompleteCount`. `/api/types` and `/api/v1/types` return `requireIp`, `requireMac`, `requireDescription` and `requireTag`; `POST /api/types` and `PUT /api/types/{id}` accept them.
+- Ansible inventory host variable `blokhouse_missing`.
 
 ### Changed
 - Labels, headings, buttons, table headers and empty states use sentence case, matching the navigation ("Create user", "Mark all as read", "Tag management").

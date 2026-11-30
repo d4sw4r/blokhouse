@@ -80,6 +80,7 @@ replaced by `_` (type "Network Switch" → `type_network_switch`). Choose them w
 | `blokhouse_custom_fields` | Custom fields by name, e.g. `{"os": "Debian 12", "rack_unit": "14"}` |
 | `blokhouse_source`, `blokhouse_external_id` | External identity, if set |
 | `blokhouse_last_seen_at` | When automation last reported the item |
+| `blokhouse_missing` | Labels of required data the item lacks, e.g. `["IP", "Tag"]`; empty if complete, null on Blokhouse versions that do not report it |
 
 **Filters:** `status` (default `[ACTIVE, MAINTENANCE]`, so deprecated items are left out), `types`,
 `tags` (any of them) and `source`.

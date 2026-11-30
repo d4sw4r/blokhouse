@@ -62,7 +62,7 @@ export function changedFields(previous: SerializedItem | null, item: SerializedI
 /** Current state of an item in API v1 shape, or null. */
 export async function itemSnapshot(id: string): Promise<SerializedItem | null> {
     const item = await loadItem(id);
-    return item ? serializeItem(item) : null;
+    return item ? serializeItem(item, null) : null;
 }
 
 /**

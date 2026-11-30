@@ -2,7 +2,8 @@ import prisma from "@/lib/prisma";
 import { requireAuth, jsonError } from "@/lib/auth";
 import { logItemCreated } from "@/lib/audit";
 import { emitItemEvent } from "@/lib/webhooks";
-import { buildConfigurationItemsWhere } from "@/lib/configurationItemsWhere";
+import { buildConfigurationItemsWhere, isIncompleteParam } from "@/lib/configurationItemsWhere";
+import { loadCompletenessRules, incompleteWhere, missingFields } from "@/lib/completeness";
 
 /**
  * @swagger
@@ -61,9 +62,15 @@ import { buildConfigurationItemsWhere } from "@/lib/configurationItemsWhere";
  *         schema:
  *           type: string
  *         description: Only return items that have this tag
+ *       - in: query
+ *         name: incomplete
+ *         schema:
+ *           type: string
+ *           enum: ["true", "1"]
+ *         description: Only return items that lack a field their type or a global required custom field asks for. Other values are ignored.
  *     responses:
  *       200:
- *         description: List of configuration items with pagination
+ *         description: List of configuration items with pagination. Each item has `missing`, the labels of the fields it lacks.
  *         content:
  *           application/json:
  *             schema:
@@ -163,7 +170,15 @@ export async function GET(request) {
     const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
     const limit = Math.min(1000, Math.max(1, parseInt(searchParams.get("limit") || "10", 10) || 10));
 
-    const where = buildConfigurationItemsWhere({ search, typeId, status, tagId });
+    // Completeness rules, loaded once for the filter and for every item's `missing`
+    const rules = await loadCompletenessRules(prisma);
+    const where = buildConfigurationItemsWhere({
+        search,
+        typeId,
+        status,
+        tagId,
+        incompleteWhere: isIncompleteParam(searchParams.get("incomplete")) ? incompleteWhere(rules) : null,
+    });
 
     // Calculate pagination
     const skip = (page - 1) * limit;
@@ -199,6 +214,7 @@ export async function GET(request) {
             ...item,
             customFields,
             customFieldValues: undefined,
+            missing: missingFields(item, rules),
         };
     });
 

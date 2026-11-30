@@ -18,6 +18,8 @@ description:
     O(compose) for further groups and variables.
   - Every Blokhouse field is available as a host variable with the prefix C(blokhouse_),
     for example C(blokhouse_tags) or C(blokhouse_custom_fields).
+  - C(blokhouse_missing) lists what an item lacks of the data its type requires (for example V(IP) or
+    V(Tag)); it is empty when the item is complete and null with Blokhouse versions that do not report it.
   - The inventory file name must end in C(blokhouse.yml) or C(blokhouse.yaml).
 extends_documentation_fragment:
   - constructed
@@ -123,6 +125,7 @@ HOSTVARS = {
     "source": "blokhouse_source",
     "externalId": "blokhouse_external_id",
     "lastSeenAt": "blokhouse_last_seen_at",
+    "missing": "blokhouse_missing",
 }
 
 

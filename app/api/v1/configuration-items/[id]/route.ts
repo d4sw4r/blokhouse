@@ -7,6 +7,7 @@ import { ItemPatch } from "@/lib/api/v1/schemas";
 import { TX_OPTIONS, updateItemTx, loadItem, serializeItem, audit } from "@/lib/api/v1/items";
 import { notifyAssetChange } from "@/lib/notifications";
 import { emitItemEvent } from "@/lib/webhooks";
+import { loadCompletenessRules } from "@/lib/completeness";
 
 type Params = { id: string };
 
@@ -17,7 +18,8 @@ async function mustLoad(id: string) {
 }
 
 export const GET = route<Params>("read", async ({ params }) => {
-    return json({ data: serializeItem(await mustLoad(params.id)) });
+    const item = await mustLoad(params.id);
+    return json({ data: serializeItem(item, await loadCompletenessRules(prisma)) });
 });
 
 export const PATCH = route<Params>("write", async ({ req, auth, params }) => {
@@ -34,8 +36,8 @@ export const PATCH = route<Params>("write", async ({ req, auth, params }) => {
     const after = (await loadItem(params.id))!;
     await audit("UPDATE", before, after, auth.user.id, req, auth.via);
     await emitItemEvent("item.updated", {
-        item: serializeItem(after),
-        previous: serializeItem(before),
+        item: serializeItem(after, null),
+        previous: serializeItem(before, null),
         actor: { userId: auth.user.id, via: auth.via },
     });
     if (before.status !== after.status) {
@@ -47,13 +49,13 @@ export const PATCH = route<Params>("write", async ({ req, auth, params }) => {
             changedByUserId: auth.user.id,
         });
     }
-    return json({ data: serializeItem(after) });
+    return json({ data: serializeItem(after, await loadCompletenessRules(prisma)) });
 });
 
 export const DELETE = route<Params>("write", async ({ req, auth, params }) => {
     const before = await mustLoad(params.id);
     await prisma.configurationItem.delete({ where: { id: params.id } });
     await audit("DELETE", before, null, auth.user.id, req, auth.via);
-    await emitItemEvent("item.deleted", { previous: serializeItem(before), actor: { userId: auth.user.id, via: auth.via } });
+    await emitItemEvent("item.deleted", { previous: serializeItem(before, null), actor: { userId: auth.user.id, via: auth.via } });
     return new Response(null, { status: 204 });
 });

@@ -8,6 +8,8 @@ vi.mock("@/lib/prisma", () => ({
             update: vi.fn(),
             delete: vi.fn(),
         },
+        itemType: { findMany: vi.fn() },
+        customField: { findMany: vi.fn() },
     },
 }));
 
@@ -35,6 +37,9 @@ import { logItemUpdated, logItemDeleted } from "@/lib/audit";
 describe("Configuration Items Single Item API", () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        // No completeness rules unless a test sets some
+        prisma.itemType.findMany.mockResolvedValue([]);
+        prisma.customField.findMany.mockResolvedValue([]);
     });
 
     afterEach(() => {
@@ -226,6 +231,45 @@ describe("Configuration Items Single Item API", () => {
                     },
                 }),
             });
+        });
+    });
+
+    describe("GET /api/configuration-items/[id] missing fields", () => {
+        it("lists what the item lacks under its type's rules and global required fields", async () => {
+            getServerSession.mockResolvedValue({ user: { id: "user-1", role: "USER" } });
+            prisma.itemType.findMany.mockResolvedValue([
+                { id: "t1", requireIp: false, requireMac: true, requireDescription: true, requireTag: false },
+            ]);
+            prisma.customField.findMany.mockResolvedValue([
+                { id: "cf-owner", label: "Owner", itemTypeId: null },
+                { id: "cf-rack", label: "Rack", itemTypeId: "t1" },
+            ]);
+            prisma.configurationItem.findUnique.mockResolvedValue({
+                id: "item-1", name: "sw-1", description: "", ip: null, mac: "00:11:22:33:44:55",
+                itemTypeId: "t1", itemType: { id: "t1", name: "Switch" }, tags: [],
+                customFieldValues: [
+                    { customFieldId: "cf-rack", value: "R1", customField: { id: "cf-rack", name: "rack", label: "Rack", type: "TEXT" } },
+                ],
+            });
+
+            const res = await GET(createMockRequest(), { params: createParams("item-1") });
+            const data = await res.json();
+
+            expect(res.status).toBe(200);
+            expect(data.missing).toEqual(["Description", "Owner"]);
+            expect(data.customFields).toHaveLength(1);
+        });
+
+        it("returns an empty list when nothing is required", async () => {
+            getServerSession.mockResolvedValue({ user: { id: "user-1", role: "USER" } });
+            prisma.configurationItem.findUnique.mockResolvedValue({
+                id: "item-1", name: "x", description: null, ip: null, mac: null, itemTypeId: null,
+                itemType: null, tags: [], customFieldValues: [],
+            });
+
+            const data = await (await GET(createMockRequest(), { params: createParams("item-1") })).json();
+
+            expect(data.missing).toEqual([]);
         });
     });
 

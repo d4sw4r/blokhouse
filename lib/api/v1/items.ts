@@ -4,6 +4,7 @@
 import prisma from "@/lib/prisma";
 import { createAuditLog } from "@/lib/audit";
 import { parseOptions } from "@/lib/custom-field-options";
+import { missingFields, type CompletenessRules } from "@/lib/completeness";
 import { ApiError } from "./http";
 import type { ItemInput } from "./schemas";
 
@@ -30,11 +31,16 @@ type LoadedItem = {
     itemTypeId: string | null;
     itemType: { name: string } | null;
     tags: { name: string }[];
-    customFieldValues: { value: string; customField: { name: string } }[];
+    customFieldValues: { customFieldId: string; value: string; customField: { name: string } }[];
 };
 
-export function serializeItem(item: LoadedItem) {
-    return {
+/**
+ * API v1 shape of an item. With `rules` (load them once per request with loadCompletenessRules)
+ * it adds `missing`, as in every v1 item response; `null` leaves it out (audit snapshots,
+ * webhook payloads, Puppet ENC).
+ */
+export function serializeItem(item: LoadedItem, rules: CompletenessRules | null) {
+    const base = {
         id: item.id,
         name: item.name,
         description: item.description,
@@ -50,19 +56,20 @@ export function serializeItem(item: LoadedItem) {
         createdAt: item.createdAt.toISOString(),
         updatedAt: item.updatedAt.toISOString(),
     };
+    return rules ? { ...base, missing: missingFields(item, rules) } : base;
 }
 
 /** Audit snapshot without relations. */
 function snapshot(item: LoadedItem | null) {
     if (!item) return null;
-    const s = serializeItem(item);
+    const s = serializeItem(item, null);
     return { ...s, createdAt: undefined, updatedAt: undefined };
 }
 
 /** True if two versions differ at most in timestamps (lastSeenAt, updatedAt). */
 export function sameContent(a: LoadedItem, b: LoadedItem): boolean {
     const content = (item: LoadedItem) => {
-        const s = serializeItem(item);
+        const s = serializeItem(item, null);
         return JSON.stringify({
             ...s,
             lastSeenAt: undefined,
@@ -298,7 +305,7 @@ export async function upsertItemTx(tx: Tx, identity: Identity, input: ItemInput,
         // Reporting the same state again only refreshes lastSeenAt; callers such as
         // Ansible use "unchanged" to report changed=false, and no audit row is written.
         const result = sameContent(before, after) ? ("unchanged" as const) : ("updated" as const);
-        return { id: existing.id, result, before: serializeItem(before), after: serializeItem(after) };
+        return { id: existing.id, result, before: serializeItem(before, null), after: serializeItem(after, null) };
     }
     if (!merged.name) {
         throw new ApiError("validation_failed", "name is required to create a new item", [

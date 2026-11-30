@@ -3,7 +3,9 @@
 import { useEffect, useState } from 'react';
 import { Shapes } from 'lucide-react';
 
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Field } from '@/components/ui/Field';
@@ -12,18 +14,72 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Panel } from '@/components/ui/Panel';
 import { SkeletonTable } from '@/components/Skeleton';
 
-interface ItemType {
+type RuleFlag = 'requireIp' | 'requireMac' | 'requireDescription' | 'requireTag';
+type RuleFlags = Record<RuleFlag, boolean>;
+
+interface ItemType extends Partial<RuleFlags> {
     id: string;
     name: string;
     description?: string | null;
 }
 
+/** Completeness rules: items of the type missing these show as incomplete. Saving is never blocked. */
+const RULES: { flag: RuleFlag; label: string; short: string }[] = [
+    { flag: 'requireIp', label: 'Require IP', short: 'IP' },
+    { flag: 'requireMac', label: 'Require MAC', short: 'MAC' },
+    { flag: 'requireDescription', label: 'Require description', short: 'Description' },
+    { flag: 'requireTag', label: 'Require at least one tag', short: 'Tag' },
+];
+
+const NO_RULES: RuleFlags = { requireIp: false, requireMac: false, requireDescription: false, requireTag: false };
+const EMPTY_FORM = { name: '', description: '', ...NO_RULES };
+
+function RuleCheckboxes({
+    idPrefix,
+    value,
+    onChange,
+}: {
+    idPrefix: string;
+    value: RuleFlags;
+    onChange: (flag: RuleFlag, checked: boolean) => void;
+}) {
+    return (
+        <fieldset className="min-w-0">
+            <legend className="text-sm font-medium text-text">Required fields</legend>
+            <p className="mt-0.5 text-xs text-muted">Items of this type without these show as incomplete. Saving is never blocked.</p>
+            <div className="mt-2 flex flex-wrap gap-x-6 gap-y-2">
+                {RULES.map((r) => (
+                    <label
+                        key={r.flag}
+                        htmlFor={`${idPrefix}-${r.flag}`}
+                        className="flex min-h-9 items-center gap-2 text-sm text-text max-sm:min-h-11"
+                    >
+                        <Checkbox
+                            id={`${idPrefix}-${r.flag}`}
+                            checked={value[r.flag]}
+                            onCheckedChange={(c) => onChange(r.flag, c === true)}
+                        />
+                        {r.label}
+                    </label>
+                ))}
+            </div>
+        </fieldset>
+    );
+}
+
+const flagsOf = (type: ItemType): RuleFlags => ({
+    requireIp: type.requireIp === true,
+    requireMac: type.requireMac === true,
+    requireDescription: type.requireDescription === true,
+    requireTag: type.requireTag === true,
+});
+
 export default function TypesPage() {
     const [types, setTypes] = useState<ItemType[]>([]);
     const [loading, setLoading] = useState(true);
-    const [newType, setNewType] = useState({ name: '', description: '' });
+    const [newType, setNewType] = useState(EMPTY_FORM);
     const [editingTypeId, setEditingTypeId] = useState<string | null>(null);
-    const [editingTypeData, setEditingTypeData] = useState({ name: '', description: '' });
+    const [editingTypeData, setEditingTypeData] = useState(EMPTY_FORM);
     const [typeToDelete, setTypeToDelete] = useState<ItemType | null>(null);
 
     const fetchTypes = async () => {
@@ -55,7 +111,7 @@ export default function TypesPage() {
         });
         const created = await res.json();
         setTypes((prev) => [...prev, created]);
-        setNewType({ name: '', description: '' });
+        setNewType(EMPTY_FORM);
     };
 
     const deleteType = async (id: string) => {
@@ -65,12 +121,12 @@ export default function TypesPage() {
 
     const startEditing = (type: ItemType) => {
         setEditingTypeId(type.id);
-        setEditingTypeData({ name: type.name, description: type.description || '' });
+        setEditingTypeData({ name: type.name, description: type.description || '', ...flagsOf(type) });
     };
 
     const cancelEditing = () => {
         setEditingTypeId(null);
-        setEditingTypeData({ name: '', description: '' });
+        setEditingTypeData(EMPTY_FORM);
     };
 
     const updateType = async (id: string) => {
@@ -113,6 +169,13 @@ export default function TypesPage() {
                     </Field>
                     <Button onClick={createType}>Add type</Button>
                 </div>
+                <div className="mt-4">
+                    <RuleCheckboxes
+                        idPrefix="new-type"
+                        value={newType}
+                        onChange={(flag, checked) => setNewType({ ...newType, [flag]: checked })}
+                    />
+                </div>
             </Panel>
 
             <Panel title="Existing types" padded={false}>
@@ -134,23 +197,32 @@ export default function TypesPage() {
                                 className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
                             >
                                 {editingTypeId === type.id ? (
-                                    <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-2">
-                                        <Input
-                                            type="text"
-                                            aria-label="Type name"
-                                            placeholder="Name"
-                                            value={editingTypeData.name}
-                                            onChange={(e) =>
-                                                setEditingTypeData({ ...editingTypeData, name: e.target.value })
-                                            }
-                                        />
-                                        <Input
-                                            type="text"
-                                            aria-label="Type description"
-                                            placeholder="Description"
-                                            value={editingTypeData.description}
-                                            onChange={(e) =>
-                                                setEditingTypeData({ ...editingTypeData, description: e.target.value })
+                                    <div className="min-w-0 flex-1 space-y-3">
+                                        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+                                            <Input
+                                                type="text"
+                                                aria-label="Type name"
+                                                placeholder="Name"
+                                                value={editingTypeData.name}
+                                                onChange={(e) =>
+                                                    setEditingTypeData({ ...editingTypeData, name: e.target.value })
+                                                }
+                                            />
+                                            <Input
+                                                type="text"
+                                                aria-label="Type description"
+                                                placeholder="Description"
+                                                value={editingTypeData.description}
+                                                onChange={(e) =>
+                                                    setEditingTypeData({ ...editingTypeData, description: e.target.value })
+                                                }
+                                            />
+                                        </div>
+                                        <RuleCheckboxes
+                                            idPrefix={`edit-type-${type.id}`}
+                                            value={editingTypeData}
+                                            onChange={(flag, checked) =>
+                                                setEditingTypeData({ ...editingTypeData, [flag]: checked })
                                             }
                                         />
                                     </div>
@@ -159,6 +231,14 @@ export default function TypesPage() {
                                         <h3 className="text-sm font-semibold break-words text-text">{type.name}</h3>
                                         {type.description && (
                                             <p className="mt-0.5 text-sm break-words text-muted">{type.description}</p>
+                                        )}
+                                        {RULES.some((r) => type[r.flag]) && (
+                                            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                                <span className="text-xs text-muted">Required:</span>
+                                                {RULES.filter((r) => type[r.flag]).map((r) => (
+                                                    <Badge key={r.flag} tone="accent">{r.short}</Badge>
+                                                ))}
+                                            </div>
                                         )}
                                     </div>
                                 )}

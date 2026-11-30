@@ -9,6 +9,7 @@ import { useToast } from "@/components/ToastProvider";
 import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { Callout } from "@/components/ui/Callout";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Field } from "@/components/ui/Field";
@@ -48,6 +49,8 @@ interface ConfigItem {
     source?: string | null;
     lastSeenAt?: string | null;
     user?: { id: string; name: string | null; email: string | null } | null;
+    /** Labels of what the item's completeness rules require but it lacks ("IP", "OS"). */
+    missing?: string[];
 }
 
 interface AuditLogEntry {
@@ -113,6 +116,8 @@ export default function AssetDetailPage() {
     const [history, setHistory] = useState<AuditLogEntry[]>([]);
     const [customFieldDefs, setCustomFieldDefs] = useState<CustomField[]>([]);
     const [cfEdits, setCfEdits] = useState<Record<string, string>>({});
+    // Saved values, so a required field is marked missing only until its value is saved
+    const [cfSaved, setCfSaved] = useState<Record<string, string>>({});
     const [cfSaving, setCfSaving] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -161,6 +166,7 @@ export default function AssetDetailPage() {
                 const edits: Record<string, string> = {};
                 vals.forEach(v => { if (v.value !== null && v.value !== undefined) edits[v.id] = v.value; });
                 setCfEdits(edits);
+                setCfSaved(edits);
             }
             // After we have the item, fetch field defs for its type (+ global)
             if (itemRes.ok) {
@@ -183,7 +189,8 @@ export default function AssetDetailPage() {
                 body: JSON.stringify({ values: { [fieldId]: cfEdits[fieldId] ?? "" } }),
             });
             if (res.ok) {
-                await fetchCustomFields();
+                // Refresh the item too: a saved value can make it complete
+                await Promise.all([fetchCustomFields(), fetchItem()]);
             } else {
                 const err = await res.json().catch(() => ({}));
                 addToast({ type: "error", title: "Could not save field", message: err.error || "Failed to save custom field value" });
@@ -250,7 +257,11 @@ export default function AssetDetailPage() {
         );
     }
 
-    const copyable = (label: string, value: string | undefined) => (
+    const missing = item.missing ?? [];
+    const isMissing = (label: string) => missing.includes(label);
+    const missingBadge = <Badge tone="warning">Missing</Badge>;
+
+    const copyable = (label: string, value: string | undefined, missingLabel?: string) => (
         <div className="min-w-0">
             <dt className="text-xs font-medium text-muted">{label}</dt>
             <dd className="mt-1 flex min-w-0 items-center gap-1 text-sm">
@@ -259,6 +270,8 @@ export default function AssetDetailPage() {
                         <span className="min-w-0 font-mono break-all text-text">{value}</span>
                         <CopyButton text={value} />
                     </>
+                ) : missingLabel && isMissing(missingLabel) ? (
+                    missingBadge
                 ) : (
                     <span className="text-muted">Not set</span>
                 )}
@@ -305,10 +318,22 @@ export default function AssetDetailPage() {
             </div>
 
             <div className="space-y-6">
+                {missing.length > 0 && (
+                    <Callout tone="warning" title="This item is incomplete">
+                        <p>Missing: {missing.join(", ")}</p>
+                    </Callout>
+                )}
+
                 <Panel title="Details">
                     <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        {copyable("IP address", item.ip)}
-                        {copyable("MAC address", item.mac)}
+                        {isMissing("Description") && !item.description && (
+                            <div className="min-w-0">
+                                <dt className="text-xs font-medium text-muted">Description</dt>
+                                <dd className="mt-1 text-sm">{missingBadge}</dd>
+                            </div>
+                        )}
+                        {copyable("IP address", item.ip, "IP")}
+                        {copyable("MAC address", item.mac, "MAC")}
                         {copyable("ID", item.id)}
                         <div className="min-w-0">
                             <dt className="text-xs font-medium text-muted">Type</dt>
@@ -355,7 +380,10 @@ export default function AssetDetailPage() {
 
                 <Panel title={`Tags (${item.tags.length})`}>
                     {item.tags.length === 0 ? (
-                        <p className="text-sm text-muted">No tags.</p>
+                        <p className="flex items-center gap-2 text-sm text-muted">
+                            No tags.
+                            {isMissing("Tag") && missingBadge}
+                        </p>
                     ) : (
                         <div className="flex flex-wrap gap-2">
                             {item.tags.map((tag) => (
@@ -381,6 +409,8 @@ export default function AssetDetailPage() {
                             {customFieldDefs.map((field) => {
                                 const inputId = `cf-${field.id}`;
                                 const setValue = (v: string) => setCfEdits((prev) => ({ ...prev, [field.id]: v }));
+                                // Required, no saved value, and the server counts it for this item
+                                const fieldMissing = field.required && !cfSaved[field.id] && isMissing(field.label);
                                 return (
                                     <div key={field.id} className="flex flex-wrap items-end gap-3">
                                         <Field
@@ -390,6 +420,7 @@ export default function AssetDetailPage() {
                                                 <>
                                                     {field.label}
                                                     {field.required && <span className="ml-1 text-danger" aria-hidden="true">*</span>}
+                                                    {fieldMissing && <Badge tone="warning" className="ml-2">Missing</Badge>}
                                                 </>
                                             }
                                             hint={field.description || undefined}

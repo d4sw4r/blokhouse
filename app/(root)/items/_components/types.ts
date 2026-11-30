@@ -16,6 +16,8 @@ export interface ConfigItem {
     source?: string | null;
     lastSeenAt?: string | null;
     updatedAt?: string;
+    /** Labels of what the item's completeness rules require but it lacks ("IP", "OS"). */
+    missing?: string[];
 }
 
 export interface Type {

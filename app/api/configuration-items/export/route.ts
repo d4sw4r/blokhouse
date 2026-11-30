@@ -1,7 +1,8 @@
 import { NextRequest } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
-import { buildConfigurationItemsWhere } from "@/lib/configurationItemsWhere";
+import { buildConfigurationItemsWhere, isIncompleteParam } from "@/lib/configurationItemsWhere";
+import { loadCompletenessRules, incompleteWhere, missingFields } from "@/lib/completeness";
 
 function escapeCSV(value: string | null | undefined): string {
     if (value === null || value === undefined) return "";
@@ -52,6 +53,12 @@ function escapeCSV(value: string | null | undefined): string {
  *           type: string
  *         description: Case-insensitive search in name, description, IP and MAC (same as the list endpoint)
  *       - in: query
+ *         name: incomplete
+ *         schema:
+ *           type: string
+ *           enum: ["true", "1"]
+ *         description: Only items that lack a required field (same as the list endpoint). Other values are ignored.
+ *       - in: query
  *         name: includeTags
  *         schema:
  *           type: boolean
@@ -59,7 +66,7 @@ function escapeCSV(value: string | null | undefined): string {
  *         description: Include tags in export
  *     responses:
  *       200:
- *         description: Exported data
+ *         description: Exported data. Each item has `missing` (JSON array; CSV column "Missing", joined with ", ").
  *         content:
  *           application/json:
  *             schema:
@@ -85,14 +92,22 @@ export async function GET(request: NextRequest) {
     const includeTags = searchParams.get("includeTags") !== "false";
 
     // Same filters as GET /api/configuration-items
-    const where = buildConfigurationItemsWhere({ search, typeId, status, tagId });
+    const rules = await loadCompletenessRules(prisma);
+    const where = buildConfigurationItemsWhere({
+        search,
+        typeId,
+        status,
+        tagId,
+        incompleteWhere: isIncompleteParam(searchParams.get("incomplete")) ? incompleteWhere(rules) : null,
+    });
 
     // Fetch all items with relations
     const items = await prisma.configurationItem.findMany({
         where,
         include: {
             itemType: true,
-            tags: includeTags,
+            // Tag ids are always needed for the "Tag" completeness rule; names only when exported
+            tags: includeTags ? true : { select: { id: true } },
             customFieldValues: {
                 include: { customField: true },
             },
@@ -115,6 +130,7 @@ export async function GET(request: NextRequest) {
             "Tags",
             "Created At",
             "Updated At",
+            "Missing",
         ];
 
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -126,9 +142,10 @@ export async function GET(request: NextRequest) {
             item.mac || "",
             item.itemType?.name || "",
             item.status,
-            item.tags?.map((t: { name: string }) => t.name).join("; ") || "",
+            includeTags ? item.tags.map((t: { name: string }) => t.name).join("; ") : "",
             item.createdAt.toISOString(),
             item.updatedAt.toISOString(),
+            missingFields(item, rules).join(", "),
         ]);
 
         const csvContent = [
@@ -154,7 +171,7 @@ export async function GET(request: NextRequest) {
             mac: item.mac,
             status: item.status,
             type: item.itemType?.name || null,
-            tags: item.tags?.map((t: { name: string; color: string }) => ({ name: t.name, color: t.color })) || [],
+            tags: includeTags ? item.tags.map((t: { name: string; color: string }) => ({ name: t.name, color: t.color })) : [],
             customFields: item.customFieldValues.map((cfv: { customField: { name: string; label: string }; value: string }) => ({
                 name: cfv.customField.name,
                 label: cfv.customField.label,
@@ -162,6 +179,7 @@ export async function GET(request: NextRequest) {
             })),
             createdAt: item.createdAt.toISOString(),
             updatedAt: item.updatedAt.toISOString(),
+            missing: missingFields(item, rules),
         }));
 
         return new Response(JSON.stringify(exportData, null, 2), {

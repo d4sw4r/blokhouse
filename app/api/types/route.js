@@ -1,6 +1,7 @@
 // app/api/types/route.js
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
+import { ruleFlagsFrom } from "@/lib/completeness";
 
 export async function GET(req) {
     const { response } = await requireAuth(req, "read");
@@ -14,11 +15,12 @@ export async function POST(request) {
     const { response } = await requireAuth(request, "write");
     if (response) return response;
 
-    const { name, description } = await request.json();
+    const body = await request.json();
+    const { name, description } = body;
 
     try {
         const type = await prisma.itemType.create({
-            data: { name, description },
+            data: { name, description, ...ruleFlagsFrom(body) },
         });
         return new Response(JSON.stringify(type), { status: 201 });
     } catch (error) {

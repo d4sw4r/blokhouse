@@ -140,6 +140,12 @@ export const Item = z
         lastSeenAt: z.string().nullable().openapi({ format: "date-time" }),
         createdAt: z.string().openapi({ format: "date-time" }),
         updatedAt: z.string().openapi({ format: "date-time" }),
+        missing: z.array(z.string()).openapi({
+            description:
+                'Labels of the fields the item lacks: "IP", "MAC", "Description", "Tag" (per its type), ' +
+                "then required custom fields by label A–Z. Empty when complete.",
+            example: ["IP", "OS"],
+        }),
     })
     .openapi("Item");
 
@@ -169,6 +175,14 @@ export const ItemQuery = z.object({
     type: z.string().optional().openapi({ description: "Type name (case-insensitive)" }),
     tag: z.string().optional().openapi({ description: "Tag name" }),
     source: z.string().optional(),
+    incomplete: z
+        .enum(["true", "false", "1", "0"])
+        .optional()
+        .openapi({
+            description:
+                "`true` or `1`: only items that lack a field their type requires (IP, MAC, description, tag) " +
+                "or a required custom field",
+        }),
     page: z.coerce.number().int().min(1).optional(),
     per_page: z.coerce.number().int().min(1).max(500).optional(),
 });
@@ -195,7 +209,16 @@ export const TagCreate = z
     .openapi("TagCreate");
 
 export const ItemType = z
-    .object({ id: z.string(), name: z.string(), description: z.string().nullable(), itemCount: z.number() })
+    .object({
+        id: z.string(),
+        name: z.string(),
+        description: z.string().nullable(),
+        itemCount: z.number(),
+        requireIp: z.boolean().openapi({ description: "Items of this type should have an IP" }),
+        requireMac: z.boolean().openapi({ description: "Items of this type should have a MAC" }),
+        requireDescription: z.boolean().openapi({ description: "Items of this type should have a description" }),
+        requireTag: z.boolean().openapi({ description: "Items of this type should have at least one tag" }),
+    })
     .openapi("ItemType");
 
 export const Tag = z
