@@ -4,8 +4,28 @@ import prisma from "@/lib/prisma";
 import { route, json, readJson, validate, ApiError } from "@/lib/api/v1/http";
 import { NamedCreate } from "@/lib/api/v1/schemas";
 
-function serialize(t: { id: string; name: string; description: string | null; _count: { configurationItems: number } }) {
-    return { id: t.id, name: t.name, description: t.description, itemCount: t._count.configurationItems };
+type LoadedType = {
+    id: string;
+    name: string;
+    description: string | null;
+    requireIp: boolean;
+    requireMac: boolean;
+    requireDescription: boolean;
+    requireTag: boolean;
+    _count: { configurationItems: number };
+};
+
+function serialize(t: LoadedType) {
+    return {
+        id: t.id,
+        name: t.name,
+        description: t.description,
+        itemCount: t._count.configurationItems,
+        requireIp: t.requireIp,
+        requireMac: t.requireMac,
+        requireDescription: t.requireDescription,
+        requireTag: t.requireTag,
+    };
 }
 
 export const GET = route("read", async () => {

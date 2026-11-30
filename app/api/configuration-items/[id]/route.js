@@ -3,6 +3,7 @@ import { logItemUpdated, logItemDeleted } from "@/lib/audit";
 import { notifyAssetChange } from "@/lib/notifications";
 import { emitItemEvent, previousForWebhooks } from "@/lib/webhooks";
 import { requireAuth } from "@/lib/auth";
+import { loadCompletenessRules, missingFields } from "@/lib/completeness";
 
 export async function GET(req, { params }) {
     const { response } = await requireAuth(req, "read");
@@ -42,6 +43,7 @@ export async function GET(req, { params }) {
         return new Response(JSON.stringify({ error: "Not found" }), { status: 404 });
     }
 
+    const rules = await loadCompletenessRules(prisma);
     // Same shape as the list endpoint: flatten custom field values.
     const { customFieldValues = [], ...rest } = item;
     const customFields = customFieldValues.map((cfv) => ({
@@ -52,7 +54,10 @@ export async function GET(req, { params }) {
         value: cfv.value,
     }));
 
-    return new Response(JSON.stringify({ ...rest, customFields }), { status: 200 });
+    return new Response(
+        JSON.stringify({ ...rest, customFields, missing: missingFields(item, rules) }),
+        { status: 200 }
+    );
 }
 
 export async function PUT(req, { params }) {

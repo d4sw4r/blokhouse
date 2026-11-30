@@ -348,6 +348,62 @@ describe("types and tags", () => {
     });
 });
 
+describe("completeness", () => {
+    const list = (qs: string) => call(Items.GET, { token: ro, url: `/api/v1/configuration-items${qs}` });
+    let gapId: string;
+
+    beforeEach(async () => {
+        await prisma.itemType.create({ data: { name: "Server", requireIp: true } });
+        await prisma.customField.create({ data: { name: "os", label: "OS", type: "STRING", required: true } });
+        const gap = await call(Items.POST, { token: rw, body: { name: "gap", type: "Server", source: "puppet", externalId: "gap.example" } });
+        expect(gap.status).toBe(201);
+        expect(gap.body.data.missing).toEqual(["IP", "OS"]);
+        gapId = gap.body.data.id;
+        const full = await call(Items.POST, {
+            token: rw, body: { name: "full", type: "Server", ip: "10.0.0.1", customFields: { os: "Debian" } },
+        });
+        expect(full.body.data.missing).toEqual([]);
+    });
+
+    it("adds missing to list items and filters with incomplete", async () => {
+        const all = await list("");
+        expect(all.body.data.map((i: { name: string; missing: string[] }) => [i.name, i.missing])).toEqual([
+            ["full", []],
+            ["gap", ["IP", "OS"]],
+        ]);
+        for (const v of ["true", "1"]) {
+            const r = await list(`?incomplete=${v}`);
+            expect(r.body.data.map((i: { name: string }) => i.name)).toEqual(["gap"]);
+            expect(r.body.meta.total).toBe(1);
+        }
+        expect((await list("?incomplete=false")).body.data).toHaveLength(2);
+        expect((await list("?incomplete=true&q=full")).body.data).toHaveLength(0);
+        expect((await list("?incomplete=maybe")).status).toBe(400);
+    });
+
+    it("adds missing to single-item responses, including upserts", async () => {
+        expect((await call(Item.GET, { token: ro, params: { id: gapId } })).body.data.missing).toEqual(["IP", "OS"]);
+        expect((await call(ByName.GET, { token: ro, url: byName("gap") })).body.data.missing).toEqual(["IP", "OS"]);
+        expect((await call(ByExternal.GET, { token: ro, url: byExt("puppet", "gap.example") })).body.data.missing)
+            .toEqual(["IP", "OS"]);
+
+        const patched = await call(Item.PATCH, { token: rw, method: "PATCH", params: { id: gapId }, body: { ip: "10.0.0.2" } });
+        expect(patched.body.data.missing).toEqual(["OS"]);
+        const put = await call(ByName.PUT, { token: rw, method: "PUT", url: byName("gap"), body: { customFields: { os: "Alma" } } });
+        expect(put.body).toMatchObject({ result: "updated", data: { missing: [] } });
+        expect((await list("?incomplete=true")).body.data).toHaveLength(0);
+    });
+
+    it("returns the type flags", async () => {
+        const types = await call(Types.GET, { token: ro });
+        expect(types.body.data).toEqual([
+            expect.objectContaining({
+                name: "Server", requireIp: true, requireMac: false, requireDescription: false, requireTag: false,
+            }),
+        ]);
+    });
+});
+
 describe("OpenAPI document", () => {
     it("describes every v1 operation", async () => {
         const res = Spec.GET();
@@ -370,6 +426,10 @@ describe("OpenAPI document", () => {
             ])
         );
         expect(doc.components.schemas.Item.properties.customFields).toBeDefined();
+        expect(doc.components.schemas.Item.properties.missing).toBeDefined();
+        expect(doc.components.schemas.ItemType.properties.requireIp).toBeDefined();
+        const listParams = doc.paths["/configuration-items"].get.parameters.map((p: { name: string }) => p.name);
+        expect(listParams).toContain("incomplete");
         expect(doc.components.securitySchemes.bearerAuth.scheme).toBe("bearer");
     });
 });

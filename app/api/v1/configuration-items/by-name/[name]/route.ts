@@ -10,6 +10,7 @@ import { route, json, readJson, validate, ApiError, pathSegments } from "@/lib/a
 import { ItemUpsert } from "@/lib/api/v1/schemas";
 import { TX_OPTIONS, upsertItemTx, findByIdentity, loadItem, serializeItem, audit } from "@/lib/api/v1/items";
 import { emitItemEvent } from "@/lib/webhooks";
+import { loadCompletenessRules } from "@/lib/completeness";
 
 // The name is read from the raw path (see pathSegments): Next.js' own decoding
 // of dynamic segments breaks names containing "%".
@@ -19,7 +20,8 @@ export const GET = route("read", async ({ req }) => {
     const name = nameFrom(req);
     const found = await findByIdentity(prisma, { by: "name", name });
     if (!found) throw new ApiError("not_found", `No configuration item named '${name}'`);
-    return json({ data: serializeItem((await loadItem(found.id))!) });
+    const item = (await loadItem(found.id))!;
+    return json({ data: serializeItem(item, await loadCompletenessRules(prisma)) });
 });
 
 export const PUT = route("write", async ({ req, auth }) => {
@@ -41,10 +43,10 @@ export const PUT = route("write", async ({ req, auth }) => {
     if (result !== "unchanged") {
         await audit(result === "created" ? "CREATE" : "UPDATE", before, after, auth.user.id, req, auth.via);
         await emitItemEvent(result === "created" ? "item.created" : "item.updated", {
-            item: serializeItem(after),
-            previous: before ? serializeItem(before) : null,
+            item: serializeItem(after, null),
+            previous: before ? serializeItem(before, null) : null,
             actor: { userId: auth.user.id, via: auth.via },
         });
     }
-    return json({ result, data: serializeItem(after) }, result === "created" ? 201 : 200);
+    return json({ result, data: serializeItem(after, await loadCompletenessRules(prisma)) }, result === "created" ? 201 : 200);
 });

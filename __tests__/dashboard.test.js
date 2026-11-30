@@ -4,6 +4,7 @@ vi.mock("@/lib/prisma", () => ({
     default: {
         configurationItem: { count: vi.fn(), groupBy: vi.fn() },
         itemType: { count: vi.fn(), findMany: vi.fn() },
+        customField: { findMany: vi.fn() },
         tag: { count: vi.fn() },
         assetRelation: { count: vi.fn() },
         maintenanceSchedule: { count: vi.fn() },
@@ -23,8 +24,9 @@ function req(headers = {}) {
 }
 
 function mockCounts() {
-    // configurationItem.count: total, then untyped
-    prisma.configurationItem.count.mockResolvedValueOnce(100).mockResolvedValueOnce(50);
+    // configurationItem.count: total, then untyped, then incomplete
+    prisma.configurationItem.count.mockResolvedValueOnce(100).mockResolvedValueOnce(50).mockResolvedValueOnce(4);
+    prisma.customField.findMany.mockResolvedValue([]);
     prisma.itemType.count.mockResolvedValue(5);
     prisma.configurationItem.groupBy
         .mockResolvedValueOnce([
@@ -81,6 +83,7 @@ describe("Dashboard API", () => {
             totalRelations: 3,
             upcomingMaintenance: 2,
             unreadNotifications: 1,
+            incompleteCount: 4,
         });
         expect(data.itemsPerStatus).toEqual([
             { status: "ACTIVE", count: 80 },
@@ -92,6 +95,19 @@ describe("Dashboard API", () => {
             { itemTypeId: "untyped", count: 50, typeName: "Untyped" },
         ]);
         expect(prisma.notification.count).toHaveBeenCalledWith({ where: { userId: "u1", read: false } });
+    });
+
+    it("counts incomplete items with the completeness rules", async () => {
+        getServerSession.mockResolvedValue({ user: { id: "u1", role: "READONLY" } });
+        mockCounts();
+        prisma.customField.findMany.mockResolvedValue([{ id: "cf-os", label: "OS", itemTypeId: null }]);
+
+        const data = await (await GET(req())).json();
+
+        expect(data.incompleteCount).toBe(4);
+        expect(prisma.configurationItem.count).toHaveBeenCalledWith({
+            where: { OR: [{ OR: [{ customFieldValues: { none: { customFieldId: "cf-os", value: { not: "" } } } }] }] },
+        });
     });
 
     it("returns 500 when the database fails", async () => {

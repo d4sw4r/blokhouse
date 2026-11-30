@@ -427,4 +427,53 @@ describe("Types API (Item Types)", () => {
             expect(prisma.itemType.delete).toHaveBeenCalledWith({ where: { id: "type-1" } });
         });
     });
+
+    describe("completeness flags", () => {
+        const session = { user: { id: "user-1", role: "ADMIN" } };
+        const flags = { requireIp: true, requireMac: false, requireDescription: true, requireTag: false };
+
+        it("GET /api/types and /api/types/[id] return the four flags", async () => {
+            getServerSession.mockResolvedValue(session);
+            prisma.itemType.findMany.mockResolvedValue([{ id: "t1", name: "Server", description: null, ...flags }]);
+            prisma.itemType.findUnique.mockResolvedValue({ id: "t1", name: "Server", description: null, ...flags });
+
+            const list = await (await getTypes(createMockRequest())).json();
+            const one = await (await getType(createMockRequest(), { params: Promise.resolve({ id: "t1" }) })).json();
+
+            expect(list[0]).toMatchObject(flags);
+            expect(one).toMatchObject(flags);
+            // No select: every scalar, flags included, is returned
+            expect(prisma.itemType.findMany.mock.calls[0][0]).toBeUndefined();
+        });
+
+        it("POST accepts boolean flags and ignores non-booleans", async () => {
+            getServerSession.mockResolvedValue(session);
+            prisma.itemType.create.mockResolvedValue({ id: "t1", name: "Server", ...flags });
+
+            const res = await createType(createMockRequest({
+                body: { name: "Server", requireIp: true, requireMac: "yes", requireDescription: false, requireTag: 1 },
+            }));
+
+            expect(res.status).toBe(201);
+            expect(prisma.itemType.create).toHaveBeenCalledWith({
+                data: { name: "Server", description: undefined, requireIp: true, requireDescription: false },
+            });
+        });
+
+        it("PUT persists boolean flags and ignores non-booleans", async () => {
+            getServerSession.mockResolvedValue(session);
+            prisma.itemType.update.mockResolvedValue({ id: "t1", name: "Server", ...flags });
+
+            const res = await updateType(
+                createMockRequest({ body: { requireIp: false, requireMac: null, requireDescription: "true", requireTag: true } }),
+                { params: Promise.resolve({ id: "t1" }) },
+            );
+
+            expect(res.status).toBe(200);
+            expect(prisma.itemType.update).toHaveBeenCalledWith({
+                where: { id: "t1" },
+                data: { name: undefined, description: undefined, requireIp: false, requireTag: true },
+            });
+        });
+    });
 });

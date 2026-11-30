@@ -113,3 +113,18 @@ export function incompleteWhere(rules: CompletenessRules): Record<string, unknow
 
     return or.length > 0 ? { OR: or } : { id: { in: [] } };
 }
+
+const RULE_FLAGS = ["requireIp", "requireMac", "requireDescription", "requireTag"] as const;
+export type RuleFlag = (typeof RULE_FLAGS)[number];
+
+/** The item type rule flags present in a request body as booleans; anything else is ignored. */
+export function ruleFlagsFrom(body: unknown): Partial<Record<RuleFlag, boolean>> {
+    const flags: Partial<Record<RuleFlag, boolean>> = {};
+    if (body && typeof body === "object") {
+        for (const key of RULE_FLAGS) {
+            const value = (body as Record<string, unknown>)[key];
+            if (typeof value === "boolean") flags[key] = value;
+        }
+    }
+    return flags;
+}

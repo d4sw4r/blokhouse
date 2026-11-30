@@ -45,7 +45,7 @@ export async function GET(req) {
     // --- Single-node ENC mode ---
     if (nodeName !== null) {
         const item = nodeName ? await findNode(nodeName) : null;
-        const enc = item ? buildENC(serializeItem(item)) : buildUnknownENC();
+        const enc = item ? buildENC(serializeItem(item, null)) : buildUnknownENC();
         return new Response(encToYaml(enc), {
             status: 200,
             headers: { "Content-Type": "text/yaml; charset=utf-8" },
@@ -56,7 +56,7 @@ export async function GET(req) {
     const items = await prisma.configurationItem.findMany({ include: ITEM_INCLUDE, orderBy: { name: "asc" } });
 
     const nodes = items.map((raw) => {
-        const item = serializeItem(raw);
+        const item = serializeItem(raw, null);
         return {
             name: item.name,
             ip: item.ip,
