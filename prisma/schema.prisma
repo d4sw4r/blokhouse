@@ -67,6 +67,11 @@ model ItemType {
   configurationItems ConfigurationItem[]
   // Custom fields for this item type
   customFields       CustomField[]
+  // Completeness rules: standard fields an item of this type should have (never enforced on save)
+  requireIp          Boolean             @default(false)
+  requireMac         Boolean             @default(false)
+  requireDescription Boolean             @default(false)
+  requireTag         Boolean             @default(false)
 }
 
 model Tag {
