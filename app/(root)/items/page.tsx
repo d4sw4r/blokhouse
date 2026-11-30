@@ -367,6 +367,9 @@ setEditingItemData({ name: "", description: "", ip: "", mac: "", itemTypeId: "",
             setItems((prev) => prev.map((item) => (item.id === id ? updated : item)));
             addToast({ type: "success", title: "Item updated", message: `"${updated.name}" has been updated successfully` });
             cancelEditing();
+            // Refetch: the PUT response has no `missing`, and the change may move the item out of
+            // the current filter (e.g. "Incomplete only").
+            fetchItems();
         } catch (err) {
             addToast({ type: "error", title: "Network error", message: String(err) });
         }

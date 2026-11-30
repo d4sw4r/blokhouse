@@ -5,7 +5,6 @@ import {
     missingFields,
     incompleteWhere,
     COMPLETENESS_INCLUDE,
-    type CompletenessItem,
 } from "@/lib/completeness";
 
 beforeEach(resetDb);
@@ -15,7 +14,7 @@ afterAll(() => prisma.$disconnect());
 async function both() {
     const rules = await loadCompletenessRules(prisma);
     const matched = await prisma.configurationItem.findMany({ where: incompleteWhere(rules), select: { id: true } });
-    const all = (await prisma.configurationItem.findMany({ include: COMPLETENESS_INCLUDE })) as unknown as (CompletenessItem & { id: string; name: string })[];
+    const all = await prisma.configurationItem.findMany({ include: COMPLETENESS_INCLUDE });
     const byName = Object.fromEntries(all.map((i) => [i.name, missingFields(i, rules)]));
     return {
         whereIds: matched.map((i) => i.id).sort(),

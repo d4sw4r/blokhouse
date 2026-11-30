@@ -3,7 +3,7 @@
 //
 // A value is missing when it is null or "" (no trimming), both here and in the Prisma `where`,
 // so `incompleteWhere` matches an item exactly when `missingFields` returns something.
-import type { PrismaClient } from "@/src/generated/prisma/client";
+import type { Prisma, PrismaClient } from "@/src/generated/prisma/client";
 
 export interface RequiredField { id: string; label: string }
 /** `fields` = required custom fields specific to this type. */
@@ -26,10 +26,10 @@ const STANDARD: { key: StandardKey; label: string }[] = [
 ];
 
 /** Prisma include fragment that loads what missingFields needs. */
-export const COMPLETENESS_INCLUDE: Record<string, unknown> = {
+export const COMPLETENESS_INCLUDE = {
     tags: { select: { id: true } },
     customFieldValues: { select: { customFieldId: true, value: true } },
-};
+} satisfies Prisma.ConfigurationItemInclude;
 
 /** Loads all rules in two queries; call once per request, never per item. */
 export async function loadCompletenessRules(
@@ -68,7 +68,7 @@ export async function loadCompletenessRules(
 const isMissing = (v: string | null | undefined) => v === null || v === undefined || v === "";
 
 const byLabel = (a: RequiredField, b: RequiredField) =>
-    a.label < b.label ? -1 : a.label > b.label ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    a.label.localeCompare(b.label) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /** Display labels of what the item lacks: "IP", "MAC", "Description", "Tag", then custom field labels A–Z. */
 export function missingFields(item: CompletenessItem, rules: CompletenessRules): string[] {

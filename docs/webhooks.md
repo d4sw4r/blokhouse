@@ -64,7 +64,9 @@ X-Blokhouse-Signature: sha256=5f2c…
 }
 ```
 
-Items have the same shape as in API v1. `changes` lists the top-level fields that changed.
+Items have the same shape as in API v1, except that webhook items carry no `missing` (the
+completeness labels are computed when items are read, see [API](api.md#incomplete-items)).
+`changes` lists the top-level fields that changed.
 
 ## Verifying the signature
 

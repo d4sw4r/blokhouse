@@ -326,7 +326,7 @@ export default function AssetDetailPage() {
 
                 <Panel title="Details">
                     <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        {isMissing("Description") && (
+                        {isMissing("Description") && !item.description && (
                             <div className="min-w-0">
                                 <dt className="text-xs font-medium text-muted">Description</dt>
                                 <dd className="mt-1 text-sm">{missingBadge}</dd>

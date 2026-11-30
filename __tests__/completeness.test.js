@@ -68,6 +68,17 @@ describe("missingFields", () => {
         const it_ = item({ itemTypeId: "T", ip: null, mac: "", description: null, tags: [] });
         expect(missingFields(it_, rules)).toEqual(["IP", "MAC", "Description", "Tag", "Asset tag", "Backup", "Owner", "Zone"]);
     });
+
+    it("sorts custom field labels alphabetically regardless of case, ties by id", () => {
+        const rules = {
+            byType: {},
+            global: [{ id: "g3", label: "Zone" }, { id: "g2", label: "owner" }, { id: "g1", label: "Owner" }, { id: "g0", label: "asset tag" }],
+        };
+        const labels = missingFields(item({ itemTypeId: null }), rules);
+        expect(labels.slice(0, 1)).toEqual(["asset tag"]);
+        expect(labels.at(-1)).toEqual("Zone");
+        expect(labels).toHaveLength(4);
+    });
 });
 
 describe("incompleteWhere", () => {
