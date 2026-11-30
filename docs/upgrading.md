@@ -1,5 +1,21 @@
 # Upgrading
 
+## v0.5 → v0.6
+
+Database migrations run automatically on start. The migration
+`20261130100000_item_type_required_fields` adds four columns to item types (`requireIp`,
+`requireMac`, `requireDescription`, `requireTag`, all off by default).
+
+- **Incomplete items:** an item is incomplete when it lacks something its type requires (set on
+  the types page) or a required custom field. Nothing is blocked: saving, imports and
+  integrations work as before; incomplete items are only marked in the items list, on the item
+  page and on the dashboard.
+- **Custom fields already marked required now count:** items without a value for such a field
+  show as incomplete right after the upgrade. Check **Model → Custom fields** and clear
+  "Required" on fields you do not want to track.
+- **API:** additive only. Item responses gain `missing`, lists accept `incomplete=true`, the
+  dashboard API returns `incompleteCount` and the types APIs return the four new flags.
+
 ## v0.4 → v0.5
 
 No database migrations and no configuration changes. The release changes the web interface only:

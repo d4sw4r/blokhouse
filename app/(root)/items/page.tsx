@@ -498,6 +498,7 @@ setEditingItemData({ name: "", description: "", ip: "", mac: "", itemTypeId: "",
             if (query.typeId) params.append("typeId", query.typeId);
             if (query.status !== "ALL") params.append("status", query.status);
             if (query.tagId) params.append("tagId", query.tagId);
+            if (query.incomplete) params.append("incomplete", "true");
 
             const res = await fetch(`/api/configuration-items/export?${params.toString()}`);
             if (!res.ok) {
@@ -556,7 +557,8 @@ setEditingItemData({ name: "", description: "", ip: "", mac: "", itemTypeId: "",
 
 
     const filtersActive =
-        searchInput !== "" || query.search !== "" || query.typeId !== "" || query.status !== "ALL" || query.tagId !== "";
+        searchInput !== "" || query.search !== "" || query.typeId !== "" || query.status !== "ALL" || query.tagId !== "" ||
+        query.incomplete;
 
     if (status === "loading") {
         return <ItemsPageFallback />;
@@ -615,6 +617,8 @@ setEditingItemData({ name: "", description: "", ip: "", mac: "", itemTypeId: "",
                 // A tag id that no longer exists shows "All tags" (the URL is left as it is)
                 selectedTagId={tagsLoaded && !availableTags.some((t) => t.id === query.tagId) ? "" : query.tagId}
                 onTagChange={(tagId) => setQuery({ tagId })}
+                incompleteOnly={query.incomplete}
+                onIncompleteChange={(incomplete) => setQuery({ incomplete })}
                 availableTypes={availableTypes}
                 availableTags={availableTags}
                 onClear={clearFilters}

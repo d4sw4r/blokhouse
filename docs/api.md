@@ -149,11 +149,15 @@ and `null` removes a value.
 
 | Method | Path | Scope | Description |
 |--------|------|-------|-------------|
-| GET | `/api/v1/configuration-items` | read | List. Filters: `q` (search), `status`, `type`, `tag`, `source` |
+| GET | `/api/v1/configuration-items` | read | List. Filters: `q` (search), `status`, `type`, `tag`, `source`, `incomplete` |
 | POST | `/api/v1/configuration-items` | write | Create |
 | GET | `/api/v1/configuration-items/{id}` | read | Get |
 | PATCH | `/api/v1/configuration-items/{id}` | write | Change only the fields sent |
 | DELETE | `/api/v1/configuration-items/{id}` | write | Delete |
+
+Every item has `missing`: what its completeness rules require but it lacks (see
+[Incomplete items](#incomplete-items)). `incomplete=true` (or `1`) lists only items where
+`missing` is not empty.
 
 ### Upsert for automation
 
@@ -208,7 +212,9 @@ curl -X POST "$BLOKHOUSE_URL/api/v1/configuration-items/bulk-upsert" \
 | GET / POST | `/api/v1/types` | read / write |
 | GET / POST | `/api/v1/tags` | read / write |
 
-Both list `itemCount`. Creating an existing name (case-insensitive) returns 409.
+Both list `itemCount`. Creating an existing name (case-insensitive) returns 409. Types also
+return `requireIp`, `requireMac`, `requireDescription` and `requireTag` (see
+[Incomplete items](#incomplete-items)).
 
 ### Webhooks
 
@@ -265,3 +271,35 @@ The item page shows the same result in "Impact if this fails".
 - `affected` is sorted by depth, then name. Each item appears once, at its shortest depth; cycles end.
 - The traversal stops after 10 levels or at 500 items, whichever comes first; `truncated` is `true` if either limit left items out.
 - Unknown `{id}` returns 404.
+
+### Incomplete items
+
+An item is incomplete when it lacks something its rules require. Saving is never blocked; the
+rules only mark items. They are checked when you read, so a changed rule applies at once to
+every item.
+
+- **Type rules:** `requireIp`, `requireMac`, `requireDescription` and `requireTag` (at least one
+  tag) on the item type, all `false` by default.
+- **Required custom fields:** a custom field with `required: true` applies to items of its type,
+  or to all items when it has no type. Items without a type are checked against those global
+  fields only.
+- A value is missing when it is `null` or an empty string (whitespace counts as a value).
+
+| Where | What |
+|-------|------|
+| `GET /api/configuration-items`, `GET /api/configuration-items/{id}` | Each item has `missing` |
+| `GET /api/configuration-items?incomplete=true` (or `1`) | Only incomplete items; combines with the other filters, pagination and sort |
+| `GET /api/configuration-items/export?incomplete=true` | Same filter; JSON items have `missing`, CSV has a "Missing" column (joined with ", ") |
+| `GET /api/v1/configuration-items?incomplete=true` | Same filter on API v1; every v1 item response has `missing` |
+| `GET /api/dashboard` | `incompleteCount`: number of incomplete items |
+| `GET /api/types`, `POST /api/types`, `PUT /api/types/{id}` | Return the four flags; POST and PUT accept them (non-boolean values are ignored, flags left out of a PUT stay as they are) |
+
+`missing` holds display labels in a fixed order: `"IP"`, `"MAC"`, `"Description"`, `"Tag"`, then
+the labels of required custom fields A to Z. It is `[]` when the item is complete.
+
+```json
+{ "id": "…", "name": "web-01", "ip": null, "missing": ["IP", "OS"] }
+```
+
+The items list shows these as an "Incomplete" badge and an "Incomplete only" filter
+(`/items?incomplete=1`); the dashboard links its "Incomplete" tile there.

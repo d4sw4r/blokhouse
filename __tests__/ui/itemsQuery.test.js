@@ -17,12 +17,14 @@ const full = {
     order: "desc",
     page: 3,
     limit: 50,
+    incomplete: true,
 };
 
 describe("itemsQuery", () => {
     it("defaults", () => {
         expect(DEFAULT_ITEMS_QUERY).toEqual({
             search: "", typeId: "", status: "ALL", tagId: "", sort: "created", order: "desc", page: 1, limit: 10,
+            incomplete: false,
         });
         expect(PAGE_SIZES).toEqual([10, 25, 50, 100]);
         expect(serializeItemsQuery(DEFAULT_ITEMS_QUERY)).toBe("");
@@ -102,6 +104,28 @@ describe("itemsQuery", () => {
         const p = toApiParams(DEFAULT_ITEMS_QUERY);
         expect(p.get("sort")).toBe("created");
         expect(p.get("order")).toBe("desc");
+    });
+
+    it.each([
+        ["incomplete=1", true],
+        ["incomplete=true", true],
+        ["incomplete=0", false],
+        ["incomplete=false", false],
+        ["incomplete=yes", false],
+        ["incomplete=", false],
+        ["", false],
+    ])("parses %s as incomplete=%s", (qs, value) => {
+        expect(parseItemsQuery(new URLSearchParams(qs)).incomplete).toBe(value);
+    });
+
+    it("serializes incomplete as 1 and omits it when false", () => {
+        expect(serializeItemsQuery({ ...DEFAULT_ITEMS_QUERY, incomplete: true })).toBe("incomplete=1");
+        expect(serializeItemsQuery({ ...DEFAULT_ITEMS_QUERY, incomplete: false })).toBe("");
+    });
+
+    it("toApiParams sends incomplete=true only when set", () => {
+        expect(toApiParams({ ...DEFAULT_ITEMS_QUERY, incomplete: true }).get("incomplete")).toBe("true");
+        expect(toApiParams(DEFAULT_ITEMS_QUERY).has("incomplete")).toBe(false);
     });
 
     it("defaultOrder", () => {

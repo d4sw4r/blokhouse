@@ -21,6 +21,8 @@ interface DashboardType {
     totalItems: number;
     totalTypes: number;
     untypedItems: number;
+    /** Items missing something their completeness rules require. */
+    incompleteCount: number;
     totalTags: number;
     totalRelations: number;
     upcomingMaintenance: number;
@@ -178,13 +180,25 @@ export default function Dashboard() {
                 }
             />
 
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-7">
                 <StatTile label="Total items" value={dashboard.totalItems} />
                 <StatTile label="Types" value={dashboard.totalTypes} />
                 <StatTile label="Tags" value={dashboard.totalTags} />
                 <StatTile label="Relations" value={dashboard.totalRelations} />
                 <StatTile label="Untyped" value={dashboard.untypedItems} tone={dashboard.untypedItems > 0 ? "warning" : "neutral"} />
                 <StatTile label="Maintenance" value={dashboard.upcomingMaintenance} tone={dashboard.upcomingMaintenance > 0 ? "accent" : "neutral"} />
+                <Link
+                    href="/items?incomplete=1"
+                    aria-label={`Incomplete: ${dashboard.incompleteCount ?? 0} items, show them`}
+                    className="group min-w-0 rounded-lg"
+                >
+                    <StatTile
+                        label="Incomplete"
+                        value={dashboard.incompleteCount ?? 0}
+                        tone={(dashboard.incompleteCount ?? 0) > 0 ? "warning" : "neutral"}
+                        className="h-full transition-colors duration-150 group-hover:border-border-strong group-hover:bg-surface-2 motion-reduce:transition-none"
+                    />
+                </Link>
             </div>
 
             <div className="mt-6 flex flex-wrap gap-2">

@@ -13,6 +13,8 @@ export interface ItemsQuery {
     order: "asc" | "desc";
     page: number;
     limit: 10 | 25 | 50 | 100;
+    /** Only items missing something their completeness rules require. */
+    incomplete: boolean;
 }
 
 export const DEFAULT_ITEMS_QUERY: ItemsQuery = {
@@ -24,6 +26,7 @@ export const DEFAULT_ITEMS_QUERY: ItemsQuery = {
     order: "desc",
     page: 1,
     limit: 10,
+    incomplete: false,
 };
 
 const SORTS: readonly ItemSort[] = ["name", "ip", "status", "type", "lastSeen", "updated", "created"];
@@ -44,6 +47,7 @@ export function parseItemsQuery(params: URLSearchParams): ItemsQuery {
     const order = params.get("order") ?? "";
     const page = Number(params.get("page"));
     const limit = Number(params.get("limit"));
+    const incomplete = params.get("incomplete");
     const parsedSort = (SORTS as readonly string[]).includes(sort) ? (sort as ItemSort) : d.sort;
     return {
         search: params.get("search") ?? d.search,
@@ -54,6 +58,7 @@ export function parseItemsQuery(params: URLSearchParams): ItemsQuery {
         order: order === "asc" || order === "desc" ? order : defaultOrder(parsedSort),
         page: Number.isInteger(page) && page >= 1 ? page : d.page,
         limit: (PAGE_SIZES as readonly number[]).includes(limit) ? (limit as ItemsQuery["limit"]) : d.limit,
+        incomplete: incomplete === "1" || incomplete === "true",
     };
 }
 
@@ -72,6 +77,7 @@ export function serializeItemsQuery(q: ItemsQuery): string {
     if (q.order !== defaultOrder(q.sort)) p.set("order", q.order);
     if (q.page !== d.page) p.set("page", String(q.page));
     if (q.limit !== d.limit) p.set("limit", String(q.limit));
+    if (q.incomplete) p.set("incomplete", "1");
     return p.toString();
 }
 
@@ -84,6 +90,7 @@ export function toApiParams(q: ItemsQuery): URLSearchParams {
     if (q.typeId) p.set("typeId", q.typeId);
     if (q.status !== "ALL") p.set("status", q.status);
     if (q.tagId) p.set("tagId", q.tagId);
+    if (q.incomplete) p.set("incomplete", "true");
     if (q.sort) {
         p.set("sort", q.sort);
         p.set("order", q.order);

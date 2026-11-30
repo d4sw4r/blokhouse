@@ -103,13 +103,21 @@ export function ItemsTable({
                                 />
                             </TD>
                             <TD mono>
-                                <Link
-                                    href={`/items/${item.id}`}
-                                    title={item.name}
-                                    className="block max-w-[13rem] truncate font-medium text-accent hover:underline"
-                                >
-                                    {item.name}
-                                </Link>
+                                <div className="flex items-center gap-2">
+                                    <Link
+                                        href={`/items/${item.id}`}
+                                        title={item.name}
+                                        className="block max-w-[13rem] truncate font-medium text-accent hover:underline"
+                                    >
+                                        {item.name}
+                                    </Link>
+                                    {item.missing && item.missing.length > 0 && (
+                                        <Badge tone="warning" className="font-sans" title={`Missing: ${item.missing.join(", ")}`}>
+                                            Incomplete
+                                            <span className="sr-only">, missing {item.missing.join(", ")}</span>
+                                        </Badge>
+                                    )}
+                                </div>
                             </TD>
                             <TD>
                                 <span className="block max-w-[11rem] truncate text-muted" title={item.description || undefined}>
