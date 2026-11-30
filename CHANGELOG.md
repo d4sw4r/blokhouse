@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-11-30
+
+A sortable, shareable items list, impact analysis ("what breaks if this item fails") and data
+quality rules that mark incomplete items. One additive migration; nothing is blocked; see
+[docs/upgrading.md](https://github.com/d4sw4r/blokhouse/blob/main/docs/upgrading.md).
+
 ### Added
 - The items list can be sorted by name, IP, type and status (click a column header; click again to reverse the order).
 - The items list has a tag filter and a page size choice (10, 25, 50 or 100 rows per page).
@@ -22,7 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboard tile "Incomplete" with the number of incomplete items, linking to the filtered items list.
 - `GET /api/configuration-items` and `GET /api/v1/configuration-items` accept `incomplete=true` (or `1`); the export accepts it as well and adds a `missing` column. Item responses (legacy list and detail, all v1 item responses) include `missing`, the labels of what is missing ("IP", "MAC", "Description", "Tag", then required custom fields by label).
 - `GET /api/dashboard` returns `incompleteCount`. `/api/types` and `/api/v1/types` return `requireIp`, `requireMac`, `requireDescription` and `requireTag`; `POST /api/types` and `PUT /api/types/{id}` accept them.
-- Ansible inventory host variable `blokhouse_missing`.
+- Ansible inventory host variable `blokhouse_missing` (collection version 0.2.0).
 
 ### Changed
 - Labels, headings, buttons, table headers and empty states use sentence case, matching the navigation ("Create user", "Mark all as read", "Tag management").
