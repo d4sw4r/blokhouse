@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboard tile "Incomplete" with the number of incomplete items, linking to the filtered items list.
 - `GET /api/configuration-items` and `GET /api/v1/configuration-items` accept `incomplete=true` (or `1`); the export accepts it as well and adds a `missing` column. Item responses (legacy list and detail, all v1 item responses) include `missing`, the labels of what is missing ("IP", "MAC", "Description", "Tag", then required custom fields by label).
 - `GET /api/dashboard` returns `incompleteCount`. `/api/types` and `/api/v1/types` return `requireIp`, `requireMac`, `requireDescription` and `requireTag`; `POST /api/types` and `PUT /api/types/{id}` accept them.
+- Ansible inventory host variable `blokhouse_missing`.
 
 ### Changed
 - Labels, headings, buttons, table headers and empty states use sentence case, matching the navigation ("Create user", "Mark all as read", "Tag management").
