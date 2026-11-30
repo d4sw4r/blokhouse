@@ -12,11 +12,10 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/Table";
 import CopyButton from "@/components/CopyButton";
 import { TagBadge } from "@/components/TagBadge";
 import { PAGE_SIZES, type ItemSort, type ItemsQuery } from "@/lib/ui/itemsQuery";
-import { formatRelativeTime } from "@/lib/ui/relativeTime";
 import type { ConfigItem, PaginationData } from "./types";
 
-/** Columns with a sort button. `sort=updated` and `sort=created` are reachable through the URL only. */
-type SortableColumn = Extract<ItemSort, "name" | "ip" | "type" | "status" | "lastSeen">;
+/** Columns with a sort button. `sort=lastSeen`, `sort=updated` and `sort=created` are reachable through the URL only. */
+type SortableColumn = Extract<ItemSort, "name" | "ip" | "type" | "status">;
 
 interface ItemsTableProps {
     items: ConfigItem[];
@@ -80,7 +79,6 @@ export function ItemsTable({
                         <TH {...sortProps("type")}>Type</TH>
                         <TH {...sortProps("status")}>Status</TH>
                         <TH>Source</TH>
-                        <TH {...sortProps("lastSeen")}>Last seen</TH>
                         <TH>Tags</TH>
                         <TH className="relative">
                             <span className="sr-only">Actions</span>
@@ -90,7 +88,7 @@ export function ItemsTable({
                 <TBody>
                     {items.length === 0 && (
                         <TR>
-                            <TD colSpan={11} className="py-8 text-center text-muted">
+                            <TD colSpan={10} className="py-8 text-center text-muted">
                                 No items found. Try adjusting your search or filters.
                             </TD>
                         </TR>
@@ -150,15 +148,6 @@ export function ItemsTable({
                             </TD>
                             <TD mono>
                                 <span className="text-muted">{item.source || "—"}</span>
-                            </TD>
-                            <TD className="whitespace-nowrap">
-                                {item.lastSeenAt ? (
-                                    <span title={new Date(item.lastSeenAt).toLocaleString()}>
-                                        {formatRelativeTime(item.lastSeenAt)}
-                                    </span>
-                                ) : (
-                                    <span className="text-muted">Never</span>
-                                )}
                             </TD>
                             <TD>
                                 <div className="flex max-w-[15rem] min-w-32 flex-wrap gap-1">
