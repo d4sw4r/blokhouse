@@ -8,10 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- The items list can be sorted by name, IP, type, status and last seen (click a column header; click again to reverse the order).
+- The items list can be sorted by name, IP, type and status (click a column header; click again to reverse the order).
 - The items list has a tag filter and a page size choice (10, 25, 50 or 100 rows per page).
 - Search, filters, sort, page and page size are kept in the URL, so reloading, the back button and shared links restore the same view.
-- Source and last seen columns on the items list, and Source and Last seen fields in the item details ("Never" for items no integration has reported).
+- Source column on the items list, and Source and Last seen fields in the item details ("Never" for items no integration has reported).
 - `GET /api/configuration-items` accepts the optional query parameters `sort` (`name`, `ip`, `status`, `type`, `lastSeen`, `updated`, `created`), `order` (`asc`, `desc`) and `tagId`. Without them, results are ordered as before (newest first); with `sort` but no `order`, created, updated and last seen sort newest first and the others ascending.
 - `GET /api/configuration-items/export` accepts `search` and `tagId`, and Export on the items page applies the current search and tag filter as well as type and status.
 - "Impact if this fails" on the item page: the items that depend on, run on or are contained in this item, directly or through other items, with the path to each.
