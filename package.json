@@ -74,6 +74,6 @@
     "swagger-jsdoc": {
       "glob": "^14.0.7"
     },
-    "effect": "^3.22.6"
+    "effect": "^4.0.0"
   }
 }
