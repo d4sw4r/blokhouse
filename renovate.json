@@ -35,6 +35,53 @@
         "@prisma/adapter-pg"
       ],
       "groupName": "prisma"
+    },
+    {
+      "description": "PostgreSQL major upgrades need a dump/restore of the data directory; do them by hand",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "postgres"
+      ],
+      "allowedVersions": "<17"
+    },
+    {
+      "description": "typescript-eslint does not support TypeScript 7 yet",
+      "matchPackageNames": [
+        "typescript"
+      ],
+      "allowedVersions": "<7"
+    },
+    {
+      "description": "ansible-test containers fail on ubuntu-26.04 runners (Python 3.15)",
+      "matchDatasources": [
+        "github-runners"
+      ],
+      "matchPackageNames": [
+        "ubuntu"
+      ],
+      "allowedVersions": "<26"
+    },
+    {
+      "description": "better-sqlite3 13 fails to build natively in the Alpine image; keep it and its types together",
+      "matchPackageNames": [
+        "better-sqlite3",
+        "@types/better-sqlite3"
+      ],
+      "groupName": "better-sqlite3"
+    },
+    {
+      "matchPackageNames": [
+        "better-sqlite3"
+      ],
+      "allowedVersions": "<13"
+    },
+    {
+      "matchPackageNames": [
+        "@types/better-sqlite3"
+      ],
+      "allowedVersions": "<8"
     }
   ],
   "platformAutomerge": true,
