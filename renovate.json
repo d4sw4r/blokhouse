@@ -82,6 +82,13 @@
         "@types/better-sqlite3"
       ],
       "allowedVersions": "<8"
+    },
+    {
+      "description": "effect is only pinned through an npm override for prisma; follow prisma, not effect majors",
+      "matchPackageNames": [
+        "effect"
+      ],
+      "allowedVersions": "<4"
     }
   ],
   "platformAutomerge": true,
