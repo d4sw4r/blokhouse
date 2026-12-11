@@ -27,6 +27,8 @@ jobs:
   build_publish:
     if: github.event_name == 'push' || inputs.tag == ''
     runs-on: ubuntu-latest
+    # A normal run takes about 15 minutes; fail a hung build instead of waiting 6 hours.
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repository
@@ -44,6 +46,11 @@ jobs:
         run: |
           npm install --ignore-scripts --no-audit --no-fund
           node scripts/check-release-version.mjs "$GITHUB_REF_NAME"
+
+      # The runner's preinstalled QEMU cannot run Node.js 26 for linux/arm64
+      # ("Illegal instruction"); install a current one.
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v4
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
