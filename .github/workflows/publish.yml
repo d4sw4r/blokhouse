@@ -27,6 +27,8 @@ jobs:
   build_publish:
     if: github.event_name == 'push' || inputs.tag == ''
     runs-on: ubuntu-latest
+    # A normal run takes about 15 minutes; fail a hung build instead of waiting 6 hours.
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repository

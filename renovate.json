@@ -89,6 +89,16 @@
         "effect"
       ],
       "allowedVersions": "<4"
+    },
+    {
+      "description": "Node 26 does not run reliably under QEMU for the linux/arm64 image build; keep the image on Node 24 LTS until arm64 is built natively",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "node"
+      ],
+      "allowedVersions": "<25"
     }
   ],
   "platformAutomerge": true,
