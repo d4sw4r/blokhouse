@@ -1,5 +1,7 @@
 # 1. Use an official Node.js image as the base
-FROM node:26-alpine AS builder
+# Node 26 does not run reliably under QEMU for the linux/arm64 image build;
+# stay on Node 24 LTS until the arm64 image is built natively.
+FROM node:24-alpine AS builder
 
 # 2. Set the working directory
 WORKDIR /app
@@ -18,7 +20,7 @@ COPY . .
 RUN npm run build
 
 # 8. Use a lightweight Node.js image for production
-FROM node:26-alpine AS runner
+FROM node:24-alpine AS runner
 
 WORKDIR /app
 

@@ -9,11 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.6.1] - 2026-12-11
 
-Maintenance release: a newer Node.js runtime and dependency updates that fix all open security
-alerts. No migration and no API changes.
+Maintenance release: dependency updates that fix all open security alerts. No migration and no API changes.
 
 ### Changed
-- The container image runs on Node.js 26 (was 24).
 - Next.js 16.5.1 and other dependency updates.
 
 ### Security
